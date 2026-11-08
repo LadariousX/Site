@@ -55,7 +55,7 @@ func Open() (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to open database after %d attempts: %w", maxAttempts, err)
 	}
 
-	if err := db.AutoMigrate(&linkmodels.Link{}, &linkmodels.LinkFile{}, &authmodels.User{}, &authmodels.LoginCode{}, &authmodels.Session{}); err != nil {
+	if err := db.AutoMigrate(&linkmodels.Link{}, &linkmodels.LinkFile{}, &linkmodels.LinkRequest{}, &authmodels.User{}, &authmodels.LoginCode{}, &authmodels.Session{}); err != nil {
 		return nil, fmt.Errorf("failed to migrate schema: %w", err)
 	}
 

@@ -37,6 +37,8 @@ type Link struct {
 	ExpiresAt time.Time `gorm:"index;not null"`
 
 	Files []LinkFile `gorm:"constraint:OnDelete:CASCADE"`
+
+	Requests []LinkRequest `gorm:"constraint:OnDelete:CASCADE"`
 }
 
 // AliasString returns "" for a not-yet-finalized draft link.
@@ -56,4 +58,20 @@ type LinkFile struct {
 	LinkID    uint   `gorm:"index;not null"`
 	FileName  string `gorm:"not null"`
 	SizeBytes int64  `gorm:"not null"`
+}
+
+// LinkRequest is one visit to a link owned by a signed-in user, shown to that
+// owner on the account page. Rows are removed along with their link, or after
+// linkmanager.RequestRetention.
+type LinkRequest struct {
+	ID        uint      `gorm:"primarykey"`
+	CreatedAt time.Time `gorm:"index;index:idx_link_requests_link_time,priority:2"`
+	LinkID    uint      `gorm:"not null;index:idx_link_requests_link_time,priority:1"`
+	IP        string    // only stored for links owned by the site owner
+	Location  string    // from Cloudflare's visitor location headers; may be empty
+	Method    string
+	Path      string
+	Status    int
+	Referrer  string
+	UserAgent string
 }

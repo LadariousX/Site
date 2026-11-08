@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head" .}}
+  <title>Link Requests</title>
+  <link rel="stylesheet" href="/static/css/auth_account.css" />
+</head>
+<body>
+{{template "header" .}}
+<div class="page-root">
+  <main>
+    <div class="container">
+      <h1>Requests</h1>
+      <p class="requests-link"><a href="/l/{{.Alias}}">{{.ShortURL}}</a></p>
+      <div class="account-summary-row">
+        <p class="account-empty">
+          {{if lt .Shown .Total}}Showing the latest {{.Shown}} of {{.Total}} requests. Download for the full list.
+          {{else}}{{.Total}} {{if eq .Total 1}}request{{else}}requests{{end}}.{{end}}
+          Times are UTC. Requests are kept for {{.RetentionDays}} days.
+        </p>
+        <div class="account-actions">
+          <a href="/account" class="btn">Back to Account</a>
+          {{if .Total}}<a href="/account/links/{{.LinkID}}/requests/download" class="btn">Download Excel</a>{{end}}
+        </div>
+      </div>
+
+      {{if .Requests}}
+      <table class="files-table account-table stack-table requests-table">
+        <thead>
+          <tr class="files-table-header"><th>Time</th>{{if .ShowIP}}<th>IP</th>{{end}}<th>Location</th><th>Request</th><th>Status</th><th>Referrer</th><th>User agent</th></tr>
+        </thead>
+        <tbody>
+          {{range .Requests}}
+          <tr>
+            <td data-label="Time" class="requests-nowrap">{{(.CreatedAt.UTC).Format "Jan 2, 2006 15:04:05"}}</td>
+            {{if $.ShowIP}}<td data-label="IP" class="requests-nowrap">{{.IP}}</td>{{end}}
+            <td data-label="Location">{{if .Location}}{{.Location}}{{else}}&mdash;{{end}}</td>
+            <td data-label="Request" class="requests-wrap">{{.Method}} {{.Path}}</td>
+            <td data-label="Status">{{.Status}}</td>
+            <td data-label="Referrer" class="requests-wrap">{{if .Referrer}}{{.Referrer}}{{else}}&mdash;{{end}}</td>
+            <td data-label="User agent" class="requests-wrap">{{if .UserAgent}}{{.UserAgent}}{{else}}&mdash;{{end}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="account-empty">Nobody has visited this link yet.</p>
+      {{end}}
+    </div>
+  </main>
+</div>
+{{template "footer" .}}
+</body>
+</html>

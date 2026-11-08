@@ -17,6 +17,10 @@ h2 {
   margin-top: 0.75rem;
 }
 
+.account-table th {
+  color: var(--text-heading);
+}
+
 .account-table td {
   padding: 0.6rem 1rem;
 }
@@ -38,4 +42,92 @@ h2 {
   border-radius: var(--radius);
   padding: 0.1rem 0.4rem;
   text-transform: uppercase;
+}
+
+.account-identity {
+  overflow-wrap: anywhere;
+}
+
+.account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.request-count {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.requests-nowrap {
+  white-space: nowrap;
+}
+
+.requests-link {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.requests-table td {
+  font-size: 0.8rem;
+}
+
+.requests-wrap {
+  overflow-wrap: anywhere;
+}
+
+/* Each table row becomes its own card, with the column name beside each value. */
+@media (max-width: 900px) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr {
+    display: block;
+  }
+
+  .stack-table thead {
+    display: none;
+  }
+
+  .stack-table tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stack-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .stack-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.3rem 1rem;
+    border-bottom: none;
+    text-align: right;
+  }
+
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .stack-table .account-link-cell {
+    text-align: left;
+  }
+
+  .account-actions-cell {
+    padding-top: 0.6rem;
+  }
+
+  .account-actions {
+    width: 100%;
+  }
+
+  .account-actions .btn {
+    flex: 1;
+    min-height: 2.75rem;
+  }
 }

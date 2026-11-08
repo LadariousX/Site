@@ -17,6 +17,7 @@ type accountLinkView struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	Expired   bool
+	Requests  int64
 }
 
 type accountPageData struct {
@@ -40,6 +41,25 @@ func (h *Handlers) AccountPageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var requestCounts []struct {
+		LinkID uint
+		Count  int64
+	}
+	if err := h.DB.Model(&models.LinkRequest{}).
+		Select("link_requests.link_id, COUNT(*) AS count").
+		Joins("JOIN links ON links.id = link_requests.link_id").
+		Where("links.user_id = ?", user.ID).
+		Group("link_requests.link_id").
+		Scan(&requestCounts).Error; err != nil {
+		log.Printf("account: failed to load request counts: %v", err)
+		http.Error(w, "failed to load your links", http.StatusInternalServerError)
+		return
+	}
+	requestsByLink := make(map[uint]int64, len(requestCounts))
+	for _, c := range requestCounts {
+		requestsByLink[c.LinkID] = c.Count
+	}
+
 	data := accountPageData{
 		Email:     user.Email,
 		CreatedAt: user.CreatedAt,
@@ -56,6 +76,7 @@ func (h *Handlers) AccountPageHandler(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: link.CreatedAt,
 			ExpiresAt: link.ExpiresAt,
 			Expired:   now.After(link.ExpiresAt),
+			Requests:  requestsByLink[link.ID],
 		}
 		if link.Type == models.LinkTypeURL {
 			data.Links = append(data.Links, view)

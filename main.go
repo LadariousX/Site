@@ -61,6 +61,7 @@ func main() {
 		},
 	}
 	blogTmpl := template.Must(template.New("").Funcs(blogFuncMap).ParseGlob("templates/partials/blog/*.html"))
+	blogTmpl = template.Must(blogTmpl.ParseFiles("templates/partials/nav.html"))
 	blogTmpl = template.Must(blogTmpl.ParseGlob("templates/blog/*.html"))
 
 	blog := &bloghandlers.Handlers{
@@ -78,6 +79,7 @@ func main() {
 	linkmanager.ScheduleCleanup(appDatabase, 1*time.Minute)
 
 	appTmpl := template.Must(template.New("").ParseGlob("templates/partials/shared/*.html"))
+	appTmpl = template.Must(appTmpl.ParseFiles("templates/partials/nav.html"))
 	appTmpl = template.Must(appTmpl.ParseGlob("templates/auth/*.html"))
 	appTmpl = template.Must(appTmpl.ParseGlob("templates/link-manager/*.html"))
 	appTmpl = template.Must(appTmpl.ParseGlob("templates/survey-bot/*.html"))
@@ -113,6 +115,8 @@ func main() {
 	mux.HandleFunc("POST /logout", auth.LogoutHandler)
 	mux.HandleFunc("GET /api/me", auth.MeHandler)
 	mux.HandleFunc("GET /account", auth.AccountPageHandler)
+	mux.HandleFunc("GET /account/links/{id}/requests", auth.LinkRequestsPageHandler)
+	mux.HandleFunc("GET /account/links/{id}/requests/download", auth.LinkRequestsDownloadHandler)
 	mux.HandleFunc("DELETE /api/account", auth.AccountDeleteHandler)
 	mux.HandleFunc("DELETE /api/account/links/{id}", auth.AccountDeleteLinkHandler)
 
@@ -126,11 +130,11 @@ func main() {
 	// File uploads paused — see TODO.md ("due to network limitations").
 	// mux.HandleFunc("POST /api/link-manager/links/{id}/files", linkManager.LinkManagerUploadHandler)
 	mux.HandleFunc("DELETE /api/link-manager/links/{id}/files/{filename}", linkManager.LinkManagerDeleteFileHandler)
-	mux.HandleFunc("GET /l/{alias}", linkManager.LinkAccessHandler)
+	mux.HandleFunc("GET /l/{alias}", linkManager.TrackRequests(linkManager.LinkAccessHandler))
 	mux.HandleFunc("POST /l/{alias}", linkManager.LinkUnlockHandler)
 	mux.HandleFunc("GET /l/{alias}/edit", linkManager.LinkEditPageHandler)
-	mux.HandleFunc("GET /l/{alias}/download", linkManager.LinkDownloadZipHandler)
-	mux.HandleFunc("GET /l/{alias}/{filename}", linkManager.LinkFileDownloadHandler)
+	mux.HandleFunc("GET /l/{alias}/download", linkManager.TrackRequests(linkManager.LinkDownloadZipHandler))
+	mux.HandleFunc("GET /l/{alias}/{filename}", linkManager.TrackRequests(linkManager.LinkFileDownloadHandler))
 
 	// Survey bot
 	mux.HandleFunc("GET /survey-bot", surveyBot.SurveyBotHandler)

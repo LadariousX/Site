@@ -41,7 +41,7 @@ const draftExpiration = 7 * 24 * time.Hour
 const (
 	defaultUserStorageBytes = 1 * 1024 * 1024 * 1024   // 1 GiB
 	ownerStorageBytes       = 100 * 1024 * 1024 * 1024 // 100 GiB
-	ownerEmail              = "laydenlblackwell@gmail.com"
+	ownerEmail              = authmodels.OwnerEmail
 
 	defaultMaxExpirationDays = 90
 	ownerMaxExpirationDays   = 36500 // ~100 years — effectively never expires
@@ -134,6 +134,17 @@ func (h *Handlers) LinkManagerHandler(w http.ResponseWriter, r *http.Request) {
 type linkSummaryPageData struct {
 	Alias    string
 	ShortURL string
+	// ShortURLHTML is ShortURL with a line-break opportunity after each path
+	// slash, so a long link wraps at a "/" instead of mid-word.
+	ShortURLHTML template.HTML
+}
+
+// breakAfterSlashes escapes s and adds a <wbr> after every "/" except those in
+// "://", so the scheme and host always stay on one line.
+func breakAfterSlashes(s string) template.HTML {
+	escaped := template.HTMLEscapeString(s)
+	withBreaks := strings.ReplaceAll(escaped, "/", "/<wbr>")
+	return template.HTML(strings.ReplaceAll(withBreaks, "/<wbr>/<wbr>", "//"))
 }
 
 // LinkManagerSummaryHandler shows the "your link is ready" page after a
@@ -147,9 +158,11 @@ func (h *Handlers) LinkManagerSummaryHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	shortURL := linkmanager.ShortLinkHost + alias
 	if err := h.Templates.ExecuteTemplate(w, "summary.html", linkSummaryPageData{
-		Alias:    alias,
-		ShortURL: linkmanager.ShortLinkHost + alias,
+		Alias:        alias,
+		ShortURL:     shortURL,
+		ShortURLHTML: breakAfterSlashes(shortURL),
 	}); err != nil {
 		log.Printf("template %q error: %v", "summary.html", err)
 		http.Error(w, "template error", http.StatusInternalServerError)

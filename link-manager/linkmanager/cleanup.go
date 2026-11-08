@@ -9,6 +9,12 @@ import (
 	"gorm.io/gorm"
 )
 
+// RequestRetentionDays is how long a link's request log is kept.
+const RequestRetentionDays = 90
+
+// RequestRetention is RequestRetentionDays as a duration.
+const RequestRetention = RequestRetentionDays * 24 * time.Hour
+
 // DeleteLink removes a link's database row (cascading to its LinkFile
 // children) and, for file-mode links, its on-disk upload folder. Shared by
 // the expiry sweep below and the account page's explicit delete action.
@@ -41,7 +47,13 @@ func CleanupExpired(db *gorm.DB) error {
 	return nil
 }
 
-// ScheduleCleanup runs CleanupExpired on a repeating interval in the background.
+// CleanupOldRequests removes request logs older than RequestRetention.
+func CleanupOldRequests(db *gorm.DB) error {
+	return db.Where("created_at < ?", time.Now().Add(-RequestRetention)).Delete(&models.LinkRequest{}).Error
+}
+
+// ScheduleCleanup runs CleanupExpired and CleanupOldRequests on a repeating
+// interval in the background.
 func ScheduleCleanup(db *gorm.DB, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	go func() {
@@ -49,7 +61,10 @@ func ScheduleCleanup(db *gorm.DB, interval time.Duration) {
 			if err := CleanupExpired(db); err != nil {
 				log.Printf("link-manager cleanup failed: %v", err)
 			}
+			if err := CleanupOldRequests(db); err != nil {
+				log.Printf("link-manager request log cleanup failed: %v", err)
+			}
 		}
 	}()
-	log.Printf("link-manager: scheduled expired-link cleanup every %v", interval)
+	log.Printf("link-manager: scheduled expired-link and request log cleanup every %v", interval)
 }

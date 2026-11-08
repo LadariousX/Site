@@ -281,20 +281,32 @@ td {
   padding-right: 5px;
 }
 
-/* Signed-in status link in the header (auth-area) — full "Signed in as
-   x@y.com" on normal widths, shortened to just "Account" on narrow screens
-   so a long email can't blow out the header row. Both forms link to /account. */
-.auth-status-short {
-  display: none;
+/* Account link in the header. The icon is the only thing visible, and the
+   hidden text gives crawlers and screen readers its name. */
+/* The padding makes a 44px tap target; the negative margin keeps it from
+   changing the header's height or spacing. */
+.nav-account {
+  display: inline-flex;
+  padding: 0.75rem;
+  margin: -0.75rem;
 }
 
-@media (max-width: 480px) {
-  .auth-status-full {
-    display: none;
-  }
-  .auth-status-short {
-    display: inline;
-  }
+.nav-account-icon {
+  display: block;
+  height: 1.25rem;
+  aspect-ratio: 80.667 / 126.722;
+  background-color: currentColor;
+  -webkit-mask: url('/static/images/auth.svg') no-repeat center / contain;
+  mask: url('/static/images/auth.svg') no-repeat center / contain;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* hamburger menu not really */

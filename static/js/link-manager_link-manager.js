@@ -408,8 +408,23 @@
     }
   }
 
+  // Mirrors the server's aliasPattern. The availability check also reports a
+  // malformed alias as unavailable, so this has to run first or the user is
+  // told it's taken.
+  function aliasFormatError(alias) {
+    if (alias.length < 3) return 'Alias must be at least 3 characters.';
+    if (alias.length > 64) return 'Alias must be 64 characters or fewer.';
+    if (!/^[a-zA-Z0-9_-]+$/.test(alias)) return 'Alias can only use letters, numbers, hyphens, and underscores.';
+    return '';
+  }
+
   async function aliasAvailableOrShowError(alias, excludeId) {
     if (!alias) return true;
+    const formatError = aliasFormatError(alias);
+    if (formatError) {
+      setFieldError(aliasError, formatError);
+      return false;
+    }
     const check = await checkAlias(alias, excludeId);
     if (!check.available) {
       setAliasTakenMessage(alias);

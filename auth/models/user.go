@@ -2,6 +2,9 @@ package models
 
 import "time"
 
+// OwnerEmail identifies the site owner's account.
+const OwnerEmail = "laydenlblackwell@gmail.com"
+
 // User is created the moment someone first completes email verification —
 // there's no separate signup step, and no password. Every login proves
 // ownership of the email again via a fresh one-time code.

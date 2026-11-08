@@ -247,6 +247,15 @@ progress {
 
 }
 
+/* The summary URL has a <wbr> after each "/", so it wraps there first; only a
+   single part too long for the line (a long alias) breaks mid-word. The font
+   shrinks on narrow screens so "https://laydenb.com/" stays on one line. */
+#summary-url {
+  word-break: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.85rem, 4vw, 1.2rem);
+}
+
 .copy-btn {
   display: inline-flex;
   align-items: center;
