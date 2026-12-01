@@ -18,6 +18,7 @@ inside the deployment dir there is a docker-compose which brings up the whole si
 **v1.02:** survey bot talks over a websocket for live status updates and skips expired surveys.
 **v1.03:** self user permissions extended for link shortener.
 **v1.04:** improved mobile layout, site nav bar, adility to view request made to shortend links.
+**v1.05:** nav bar same everywhere, improved gallery page.
 
 ### Environment files
 Two `.env` files, neither committed (see `.gitignore`), need to exist before the site runs:

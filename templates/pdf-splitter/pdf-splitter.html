@@ -26,18 +26,24 @@
     </label>
     <button class="btn" id="clearBtn" disabled>Clear breaks</button>
     <span id="pageCount" class="ps-status">0 pages</span>
+    <button class="btn" id="printBtn" disabled title="Print the output (Ctrl/⌘+P)">Print</button>
     <button class="btn ps-download" id="downloadBtn" disabled>Download PDF</button>
   </div>
 </div>
 
 <main class="ps-main">
-  <section class="ps-pane">
+  <section class="ps-pane ps-editor-pane">
+    <div class="ps-zoom" id="zoomCtl" role="group" aria-label="Zoom input" hidden>
+      <button type="button" id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+      <button type="button" id="zoomLabel" title="Fit to width">100%</button>
+      <button type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+    </div>
     <div class="ps-scroll" id="editorScroll">
       <div id="editorDoc" hidden><div class="ghost" id="ghost"></div></div>
       <div class="ps-empty" id="editorEmpty">
         <div>
           <h2>Drop a PDF here</h2>
-          <p>Click the page to add a break, drag a break to move it, × to remove it, and Ctrl/⌘+Z to undo.
+          <p>Click the page to add a break, drag a break to move it, × to remove it, Ctrl/⌘+Z to undo, and pinch or +/− to zoom.
              Uncheck a page's box in the left gutter to leave it out. Each page is cropped to its content
              and fit onto US Letter. Everything runs in your browser; nothing is uploaded.</p>
         </div>

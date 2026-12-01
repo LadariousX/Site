@@ -23,3 +23,7 @@ blog/posts/*
 .idea/
 
 .claude
+
+# vim swap files
+*.swp
+*.swo

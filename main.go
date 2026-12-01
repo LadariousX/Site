@@ -61,7 +61,7 @@ func main() {
 		},
 	}
 	blogTmpl := template.Must(template.New("").Funcs(blogFuncMap).ParseGlob("templates/partials/blog/*.html"))
-	blogTmpl = template.Must(blogTmpl.ParseFiles("templates/partials/nav.html"))
+	blogTmpl = template.Must(blogTmpl.ParseFiles("templates/partials/header.html"))
 	blogTmpl = template.Must(blogTmpl.ParseGlob("templates/blog/*.html"))
 
 	blog := &bloghandlers.Handlers{
@@ -79,7 +79,7 @@ func main() {
 	linkmanager.ScheduleCleanup(appDatabase, 1*time.Minute)
 
 	appTmpl := template.Must(template.New("").ParseGlob("templates/partials/shared/*.html"))
-	appTmpl = template.Must(appTmpl.ParseFiles("templates/partials/nav.html"))
+	appTmpl = template.Must(appTmpl.ParseFiles("templates/partials/header.html"))
 	appTmpl = template.Must(appTmpl.ParseGlob("templates/auth/*.html"))
 	appTmpl = template.Must(appTmpl.ParseGlob("templates/link-manager/*.html"))
 	appTmpl = template.Must(appTmpl.ParseGlob("templates/survey-bot/*.html"))

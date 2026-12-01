@@ -5,7 +5,7 @@
     <div class="carousel">
       {{$media := index .Images 0}}
       {{if or (hasSuffix $media ".mov") (hasSuffix $media ".mp4") (hasSuffix $media ".webm") (hasSuffix $media ".MOV") (hasSuffix $media ".MP4")}}
-        <video src="/post-images/{{$media}}" controls class="carousel-video"></video>
+        <video src="/post-images/{{$media}}" controls playsinline webkit-playsinline preload="metadata" class="carousel-video"></video>
       {{else}}
         <img src="/post-images/{{$media}}" alt="{{.Title}}">
       {{end}}
@@ -17,7 +17,7 @@
         {{range .Images}}
         <div class="carousel-slide">
           {{if or (hasSuffix . ".mov") (hasSuffix . ".mp4") (hasSuffix . ".webm") (hasSuffix . ".MOV") (hasSuffix . ".MP4")}}
-            <video src="/post-images/{{.}}" controls class="carousel-video"></video>
+            <video src="/post-images/{{.}}" controls playsinline webkit-playsinline preload="metadata" class="carousel-video"></video>
           {{else}}
             <img src="/post-images/{{.}}" alt="">
           {{end}}

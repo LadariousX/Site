@@ -105,6 +105,65 @@ body.pdf-splitter {
   position: relative;
 }
 
+/* the input pane handles pinch-zoom itself; don't let the browser zoom the page */
+#editorScroll {
+  touch-action: pan-x pan-y;
+}
+
+/* zoom control, floating over the input pane's top-right corner */
+.ps-editor-pane {
+  position: relative;
+}
+
+.ps-zoom {
+  position: absolute;
+  top: 8px;
+  right: 20px;
+  z-index: 5;
+  display: flex;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.ps-zoom[hidden] {
+  display: none;
+}
+
+.ps-zoom button {
+  min-width: 2rem;
+  padding: 0.3rem 0.5rem;
+  background: none;
+  border: none;
+  color: var(--text-heading);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ps-zoom button + button {
+  border-left: 1px solid var(--border);
+}
+
+.ps-zoom button:hover {
+  color: var(--link);
+}
+
+#zoomLabel {
+  min-width: 3.5rem;
+}
+
+.ps-print-frame {
+  position: fixed;
+  width: 0;
+  height: 0;
+  border: 0;
+  visibility: hidden;
+}
+
 @media (max-width: 700px) {
   .ps-main {
     flex-direction: column;

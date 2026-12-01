@@ -1,4 +1,53 @@
 // ============================================
+// Lightbox helpers (shared)
+// ============================================
+
+// Darken iOS Safari's status-bar / toolbar areas while a lightbox is open.
+let savedThemeColor = null;
+let createdThemeMeta = false;
+
+function setLightboxChrome(open) {
+  const root = document.documentElement;
+  let meta = document.querySelector('meta[name="theme-color"]');
+
+  if (open) {
+    if (root.classList.contains('lightbox-open')) return;
+    root.classList.add('lightbox-open');
+    if (meta) {
+      savedThemeColor = meta.getAttribute('content');
+      createdThemeMeta = false;
+    } else {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+      createdThemeMeta = true;
+    }
+    meta.setAttribute('content', '#000000');
+  } else {
+    if (!root.classList.contains('lightbox-open')) return;
+    root.classList.remove('lightbox-open');
+    if (meta) {
+      if (createdThemeMeta) meta.remove();
+      else if (savedThemeColor !== null) meta.setAttribute('content', savedThemeColor);
+    }
+    savedThemeColor = null;
+    createdThemeMeta = false;
+  }
+}
+
+// Build a video that plays inline on iOS (no forced fullscreen) and start it.
+// Must be called synchronously from a user tap so playback with sound is allowed.
+function playInline(video) {
+  video.controls = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.removeAttribute('autoplay');
+  const p = video.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+// ============================================
 // Carousel
 // ============================================
 
@@ -142,8 +191,8 @@ function openCarouselLightbox(slides, startIndex) {
     if (video) {
       const videoClone = video.cloneNode(true);
       videoClone.className = 'lightbox-video';
-      videoClone.setAttribute('autoplay', '');
       lightboxMedia.appendChild(videoClone);
+      playInline(videoClone);
     } else if (img) {
       const imgClone = img.cloneNode(true);
       imgClone.className = 'lightbox-img';
@@ -157,7 +206,7 @@ function openCarouselLightbox(slides, startIndex) {
     stopAllVideos();
     lightboxMedia.innerHTML = '';
     lightbox.hidden = true;
-    document.body.style.overflow = '';
+    setLightboxChrome(false);
   }
 
   function next() {
@@ -192,7 +241,7 @@ function openCarouselLightbox(slides, startIndex) {
   // Open the lightbox
   updateLightbox();
   lightbox.hidden = false;
-  document.body.style.overflow = 'hidden';
+  setLightboxChrome(true);
 }
 
 // ============================================
@@ -241,7 +290,7 @@ function initLightbox() {
     currentIndex = index;
     updateLightbox();
     lightbox.hidden = false;
-    document.body.style.overflow = 'hidden';
+    setLightboxChrome(true);
   }
 
   function stopAllVideos() {
@@ -264,7 +313,7 @@ function initLightbox() {
     lightboxMedia.innerHTML = '';
 
     lightbox.hidden = true;
-    document.body.style.overflow = '';
+    setLightboxChrome(false);
   }
 
   function updateLightbox() {
@@ -282,7 +331,11 @@ function initLightbox() {
     const src = thumb.dataset.src;
 
     if (isVideo(src)) {
-      lightboxMedia.innerHTML = `<video class="lightbox-video" src="${src}" controls autoplay></video>`;
+      const video = document.createElement('video');
+      video.className = 'lightbox-video';
+      video.src = src;
+      lightboxMedia.appendChild(video);
+      playInline(video);
     } else {
       lightboxMedia.innerHTML = `<img class="lightbox-img" src="${src}" alt="">`;
     }

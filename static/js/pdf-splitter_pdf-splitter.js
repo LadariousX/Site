@@ -19,6 +19,8 @@ let excluded = [];       // doc-y markers; a page whose slice contains one is le
 let segments = [];       // computed output pages
 let edScale = 1;         // editor px per pt
 let pvScale = 1;         // preview css px per pt
+let edZoom = 1;          // editor zoom, relative to fit-to-width
+const ZOOM_MIN = 0.5, ZOOM_MAX = 5;
 
 /* ---------- loading ---------- */
 async function loadFiles(fileList) {
@@ -46,7 +48,7 @@ async function loadFiles(fileList) {
     }
     const base = files[0].name.replace(/\.pdf$/i, "").trim();
     doc = { name: base, files: bytes, pages, width, height: top };
-    breaks = []; excluded = []; undoStack = [];
+    breaks = []; excluded = []; undoStack = []; edZoom = 1;
     setStatus(`${files.map((f) => f.name).join(", ")} · ${pages.length} source page${pages.length > 1 ? "s" : ""}`);
     buildEditor();
     update();
@@ -135,6 +137,7 @@ function buildEditor() {
   ed.querySelectorAll("canvas, .page-sep").forEach((n) => n.remove());
   $("editorEmpty").style.display = doc ? "none" : "";
   ed.hidden = !doc;
+  $("zoomCtl").hidden = !doc;
   for (const p of doc.pages) {
     for (const t of p.tiles) {
       t.canvas.dataset.top = p.top + t.y0 / p.scale;
@@ -150,8 +153,11 @@ function buildEditor() {
 function layoutEditor() {
   if (!doc) return;
   const avail = $("editorScroll").clientWidth - 90;
-  edScale = Math.max(0.2, avail / doc.width);
+  edScale = Math.max(0.2, avail / doc.width) * edZoom;
   const ed = $("editorDoc");
+  // when zoomed past fit-to-width, keep room for the gutter toggles and break handles
+  ed.style.marginLeft = ed.style.marginRight = edZoom > 1 ? "50px" : "";
+  $("zoomLabel").textContent = Math.round(edZoom * 100) + "%";
   ed.style.width = doc.width * edScale + "px";
   ed.style.height = doc.height * edScale + "px";
   ed.querySelectorAll("canvas").forEach((c) => {
@@ -204,6 +210,7 @@ function pushUndo() { undoStack.push({ breaks: breaks.slice(), excluded: exclude
 function setBreaks(next) { breaks = next.filter((y) => y > 0.5 && y < doc.height - 0.5).sort((a, b) => a - b); update(); }
 
 let drag = null;   // { i, moved }
+let tap = null;    // pending touch tap { id, x, y }
 $("editorDoc").addEventListener("pointerdown", (e) => {
   if (!doc || e.button !== 0 || e.target.closest(".pick")) return;
   const brk = e.target.closest(".brk");
@@ -217,6 +224,11 @@ $("editorDoc").addEventListener("pointerdown", (e) => {
     drag = { i: +brk.dataset.i, moved: false };
     brk.setPointerCapture(e.pointerId);
     e.preventDefault();
+    return;
+  }
+  if (e.pointerType === "touch") {
+    // wait for the finger to lift: a scroll or pinch cancels this instead of adding a break
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
     return;
   }
   pushUndo();
@@ -246,13 +258,66 @@ $("editorDoc").addEventListener("pointermove", (e) => {
   g.style.display = overBreak ? "none" : "block";
   g.style.top = docYFromEvent(e) * edScale + "px";
 });
-$("editorDoc").addEventListener("pointerup", () => {
+$("editorDoc").addEventListener("pointerup", (e) => {
+  if (tap && tap.id === e.pointerId) {
+    const still = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10;
+    tap = null;
+    if (still) { pushUndo(); setBreaks([...breaks, docYFromEvent(e)]); }
+    return;
+  }
   if (!drag) return;
   if (!drag.moved) undoStack.pop();
   drag = null;
   setBreaks(breaks);
 });
 $("editorDoc").addEventListener("pointerleave", () => ($("ghost").style.display = "none"));
+$("editorDoc").addEventListener("pointercancel", () => (tap = null));
+
+/* ---------- editor zoom ---------- */
+// Zoom the input pane, keeping the doc point under (cx, cy) fixed on screen.
+function setZoom(z, cx, cy) {
+  if (!doc) return;
+  z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+  if (Math.abs(z - edZoom) < 1e-3) return;
+  const sc = $("editorScroll"), sr = sc.getBoundingClientRect();
+  if (cx === undefined) { cx = sr.left + sc.clientWidth / 2; cy = sr.top + sc.clientHeight / 2; }
+  const r0 = $("editorDoc").getBoundingClientRect();
+  const dx = (cx - r0.left) / edScale, dy = (cy - r0.top) / edScale;
+  edZoom = z;
+  layoutEditor();
+  const r1 = $("editorDoc").getBoundingClientRect();
+  sc.scrollLeft += r1.left + dx * edScale - cx;
+  sc.scrollTop += r1.top + dy * edScale - cy;
+}
+$("zoomIn").addEventListener("click", () => setZoom(edZoom * 1.25));
+$("zoomOut").addEventListener("click", () => setZoom(edZoom / 1.25));
+$("zoomLabel").addEventListener("click", () => setZoom(1));
+
+// trackpad pinch (and Ctrl+wheel) arrives as a wheel event with ctrlKey set
+$("editorScroll").addEventListener("wheel", (e) => {
+  if (!e.ctrlKey || !doc) return;
+  e.preventDefault();
+  setZoom(edZoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+}, { passive: false });
+
+// Safari trackpad pinch
+let gestureStart = 1;
+$("editorScroll").addEventListener("gesturestart", (e) => { e.preventDefault(); gestureStart = edZoom; });
+$("editorScroll").addEventListener("gesturechange", (e) => { e.preventDefault(); setZoom(gestureStart * e.scale, e.clientX, e.clientY); });
+
+// two-finger pinch on touch screens
+let pinch = null;   // { dist, zoom }
+const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+$("editorScroll").addEventListener("touchstart", (e) => {
+  if (e.touches.length === 2 && doc) { pinch = { dist: touchDist(e.touches), zoom: edZoom }; tap = null; }
+}, { passive: true });
+$("editorScroll").addEventListener("touchmove", (e) => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  const [a, b] = e.touches;
+  setZoom(pinch.zoom * touchDist(e.touches) / pinch.dist, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+}, { passive: false });
+$("editorScroll").addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; });
 
 /* ---------- preview ---------- */
 function buildPreview() {
@@ -280,6 +345,7 @@ function buildPreview() {
   });
   $("pageCount").textContent = `${pages.length} page${pages.length === 1 ? "" : "s"}`;
   $("downloadBtn").disabled = !pages.length;
+  $("printBtn").disabled = !pages.length;
   $("clearBtn").disabled = !breaks.length;
 }
 
@@ -350,54 +416,86 @@ function syncEditorFromPreview() {
 }
 
 /* ---------- export (vector, via pdf-lib) ---------- */
-$("downloadBtn").addEventListener("click", async () => {
-  const btn = $("downloadBtn");
-  btn.disabled = true; btn.textContent = "Building…";
-  try {
-    const { PDFDocument, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = PDFLib;
-    const out = await PDFDocument.create();
-    const srcDocs = await Promise.all(doc.files.map((b) => PDFDocument.load(b, { ignoreEncryption: true })));
-    const embedded = new Map();   // one embed per source page, reused by every output page
-    const embedFor = async (p) => {
-      const key = p.fileIdx + ":" + p.pageIdx;
-      if (!embedded.has(key)) {
-        const src = srcDocs[p.fileIdx].getPage(p.pageIdx);
-        const mb = src.getMediaBox(), cb = src.getCropBox();
-        const emb = await out.embedPage(src, { left: mb.x, bottom: mb.y, right: mb.x + mb.width, top: mb.y + mb.height });
-        embedded.set(key, { emb, mb, cb });
-      }
-      return embedded.get(key);
-    };
-    for (const s of outputPages()) {
-      const page = out.addPage([PAGE_W, PAGE_H]);
-      const { box } = s;
-      for (const p of doc.pages) {
-        const ya = Math.max(box.y0, p.top), yb = Math.min(box.y1, p.top + p.h);
-        const x1 = Math.min(box.x1, p.w);
-        if (yb <= ya || x1 <= box.x0) continue;
-        const { emb, mb, cb } = await embedFor(p);
-        // clip rectangle in the source page's PDF coordinates (y up, from the crop box's top-left)
-        const left = cb.x + box.x0, right = cb.x + x1;
-        const top = cb.y + cb.height - (ya - p.top), bottom = cb.y + cb.height - (yb - p.top);
-        // where that rectangle lands on the output page
-        const ox = s.ox, oBottom = PAGE_H - (s.oy + (yb - box.y0) * s.scale);
-        page.pushOperators(pushGraphicsState(), rectangle(ox, oBottom, (right - left) * s.scale, (top - bottom) * s.scale), clip(), endPath());
-        page.drawPage(emb, { x: ox - (left - mb.x) * s.scale, y: oBottom - (bottom - mb.y) * s.scale, xScale: s.scale, yScale: s.scale });
-        page.pushOperators(popGraphicsState());
-      }
+async function buildPdf() {
+  const { PDFDocument, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = PDFLib;
+  const out = await PDFDocument.create();
+  const srcDocs = await Promise.all(doc.files.map((b) => PDFDocument.load(b, { ignoreEncryption: true })));
+  const embedded = new Map();   // one embed per source page, reused by every output page
+  const embedFor = async (p) => {
+    const key = p.fileIdx + ":" + p.pageIdx;
+    if (!embedded.has(key)) {
+      const src = srcDocs[p.fileIdx].getPage(p.pageIdx);
+      const mb = src.getMediaBox(), cb = src.getCropBox();
+      const emb = await out.embedPage(src, { left: mb.x, bottom: mb.y, right: mb.x + mb.width, top: mb.y + mb.height });
+      embedded.set(key, { emb, mb, cb });
     }
-    const bytes = await out.save();
-    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    return embedded.get(key);
+  };
+  for (const s of outputPages()) {
+    const page = out.addPage([PAGE_W, PAGE_H]);
+    const { box } = s;
+    for (const p of doc.pages) {
+      const ya = Math.max(box.y0, p.top), yb = Math.min(box.y1, p.top + p.h);
+      const x1 = Math.min(box.x1, p.w);
+      if (yb <= ya || x1 <= box.x0) continue;
+      const { emb, mb, cb } = await embedFor(p);
+      // clip rectangle in the source page's PDF coordinates (y up, from the crop box's top-left)
+      const left = cb.x + box.x0, right = cb.x + x1;
+      const top = cb.y + cb.height - (ya - p.top), bottom = cb.y + cb.height - (yb - p.top);
+      // where that rectangle lands on the output page
+      const ox = s.ox, oBottom = PAGE_H - (s.oy + (yb - box.y0) * s.scale);
+      page.pushOperators(pushGraphicsState(), rectangle(ox, oBottom, (right - left) * s.scale, (top - bottom) * s.scale), clip(), endPath());
+      page.drawPage(emb, { x: ox - (left - mb.x) * s.scale, y: oBottom - (bottom - mb.y) * s.scale, xScale: s.scale, yScale: s.scale });
+      page.pushOperators(popGraphicsState());
+    }
+  }
+  return new Blob([await out.save()], { type: "application/pdf" });
+}
+
+// Run a build behind a button, showing progress on it and errors in the status line.
+async function withBusy(btn, label, what, fn) {
+  if (btn.disabled) return;
+  const text = btn.textContent;
+  btn.disabled = true; btn.textContent = label;
+  try {
+    await fn();
+  } catch (err) {
+    console.error(err);
+    setStatus(what + " failed: " + err.message);
+  } finally {
+    btn.disabled = !outputPages().length; btn.textContent = text;
+  }
+}
+
+function downloadPdf() {
+  return withBusy($("downloadBtn"), "Building…", "Export", async () => {
+    const url = URL.createObjectURL(await buildPdf());
     const a = el("a"); a.href = url; a.download = `${doc.name}_letter.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-  } catch (err) {
-    console.error(err);
-    setStatus("Export failed: " + err.message);
-  } finally {
-    btn.disabled = false; btn.textContent = "Download PDF";
-  }
-});
+  });
+}
+
+// Print the output PDF (not this page) through the browser's PDF viewer in a hidden frame.
+let printFrame = null;
+function printPdf() {
+  return withBusy($("printBtn"), "Preparing…", "Print", async () => {
+    const url = URL.createObjectURL(await buildPdf());
+    if (printFrame) { URL.revokeObjectURL(printFrame.src); printFrame.remove(); }
+    printFrame = el("iframe", "ps-print-frame");
+    printFrame.src = url;
+    await new Promise((resolve) => { printFrame.onload = resolve; document.body.appendChild(printFrame); });
+    try {
+      printFrame.contentWindow.focus();
+      printFrame.contentWindow.print();
+    } catch {
+      window.open(url, "_blank");   // browsers that can't print a framed PDF: open it to print from there
+    }
+  });
+}
+
+$("downloadBtn").addEventListener("click", downloadPdf);
+$("printBtn").addEventListener("click", printPdf);
 
 /* ---------- misc wiring ---------- */
 function update() {
@@ -429,6 +527,12 @@ readMargin();
 for (const id of ["marginOn", "marginIn"]) $(id).addEventListener("input", () => { readMargin(); update(); });
 $("clearBtn").addEventListener("click", () => { pushUndo(); setBreaks([]); });
 document.addEventListener("keydown", (e) => {
+  // Ctrl/⌘+P prints the output instead of this page once there is something to print
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p" && doc && outputPages().length) {
+    e.preventDefault();
+    printPdf();
+    return;
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && undoStack.length && doc) {
     e.preventDefault();
     ({ breaks, excluded } = undoStack.pop());

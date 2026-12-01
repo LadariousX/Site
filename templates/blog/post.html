@@ -9,10 +9,6 @@
       <div class="post-meta">{{.Post.PublishedAt.Format "January 2, 2006"}}</div>
 
       <div>
-        {{if gt (len .Post.Images) 1}}
-        <a href="/posts/{{.Post.Slug}}/gallery" class="gallery-button">Gallery</a>
-        {{end}}
-
         {{if .Post.Has3DModel}}
         <a href="#3d-preview" class="gallery-button">3D Preview</a>
         {{end}}
@@ -23,6 +19,10 @@
 
         {{if .Post.RepoURL}}
         <a href="{{.Post.RepoURL}}" class="gallery-button" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+        {{end}}
+
+        {{if gt (len .Post.Images) 1}}
+        <a href="/posts/{{.Post.Slug}}/gallery" class="gallery-button">Gallery</a>
         {{end}}
       </div>
     </div>
